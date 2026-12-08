@@ -6,6 +6,34 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#ifndef O_BINARY
+#define O_BINARY 0
+#endif
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
+#define fdopen _fdopen
+#define fileno _fileno
+#define unlink _unlink
+#define read _read
+#define close _close
+#define strdup _strdup
+#define fsync _commit
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
+#ifndef PATH_MAX
+#define PATH_MAX 32768
+#endif
+int pq_mkstemp(char *path);
+#define mkstemp pq_mkstemp
+static inline int pq_fchmod(int fd, int mode) { (void)fd; (void)mode; return 0; }
+#define fchmod(fd, mode) pq_fchmod((fd), (int)(mode))
+char *getpass(const char *prompt);
+#endif
+
 void pq_set_error(const char *fmt, ...);
 void pq_put_u32(unsigned char *p, uint32_t v);
 void pq_put_u64(unsigned char *p, uint64_t v);

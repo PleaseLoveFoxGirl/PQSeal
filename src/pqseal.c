@@ -192,7 +192,7 @@ done:
 
 static int open_regular_input(const char *path, FILE **file, uint64_t *size) {
     *file = NULL;
-    int fd = open(path, O_RDONLY | O_NOFOLLOW);
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_BINARY);
     if (fd < 0) { pq_set_error("open %s: %s", path, strerror(errno)); return -1; }
     struct stat st;
     if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 0) { pq_set_error("%s is not a readable regular file", path); close(fd); return -1; }

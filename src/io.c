@@ -10,6 +10,9 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include <unistd.h>
 
 static _Thread_local char error_text[256];
@@ -49,7 +52,7 @@ static int regular_fd(int fd, const char *path, off_t *size) {
 
 int pq_read_small_file(const char *path, unsigned char **data, size_t *length, size_t maximum) {
     *data = NULL; *length = 0;
-    int fd = open(path, O_RDONLY | O_NOFOLLOW);
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_BINARY);
     if (fd < 0) { pq_set_error("open %s: %s", path, strerror(errno)); return -1; }
     off_t size = 0;
     if (regular_fd(fd, path, &size) != 0 || size < 0 || (uintmax_t)size > maximum || (uintmax_t)size > SIZE_MAX) {
@@ -111,12 +114,20 @@ int pq_output_publish(pq_output *out) {
     if (failed) {
         pq_set_error("flush output: %s", strerror(saved)); unlink(out->temporary); free(out->temporary); return -1;
     }
+#ifdef _WIN32
+    if (!MoveFileExA(out->temporary, out->target, MOVEFILE_WRITE_THROUGH)) {
+        pq_set_error("publish %s (existing outputs are never replaced): Windows error %lu", out->target, (unsigned long)GetLastError());
+        unlink(out->temporary); free(out->temporary); out->temporary = NULL; return -1;
+    }
+    free(out->temporary); out->temporary = NULL; return 0;
+#else
     if (link(out->temporary, out->target) != 0) {
         pq_set_error("publish %s (existing outputs are never replaced): %s", out->target, strerror(errno));
         unlink(out->temporary); free(out->temporary); return -1;
     }
     if (unlink(out->temporary) != 0) { pq_set_error("remove temporary name: %s", strerror(errno)); free(out->temporary); return -1; }
     free(out->temporary); out->temporary = NULL; return 0;
+#endif
 }
 
 void pq_output_abort(pq_output *out) {
